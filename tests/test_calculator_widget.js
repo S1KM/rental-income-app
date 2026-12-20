@@ -19,6 +19,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
   'calcModeRental',
   'calcExpressionDisplay',
   'calcResultDisplay',
+  'calcTaxBreakdownDisplay',
   'calcEqualsBtn',
   'calcHistoryList',
   'calcRentInput',
@@ -128,12 +129,39 @@ assert.strictEqual(sandbox.calcQuickRentalTransform('remove_gst'), 50000, 'Base 
 assert.strictEqual(sandbox.calcQuickRentalTransform('minus_tds'), 45000, '-10% TDS on 50,000 must equal 45,000');
 assert.strictEqual(sandbox.calcQuickRentalTransform('add_esc'), 49500, '+10% Escalation on 45,000 must equal 49,500');
 
+// 3b. Verify Sec 194-I TDS-on-Base deduction after +18% GST (and reverse order) + breakdown display
+sandbox.calcClear();
+sandbox.calcInput('100');
+assert.strictEqual(sandbox.calcQuickRentalTransform('add_gst'), 118, '100 + 18% GST must equal 118');
+assert.strictEqual(sandbox.calcQuickRentalTransform('minus_tds'), 108, 'Base 100 + 18 GST − 10% TDS on Base (10) must equal 108 (NOT 106.2)');
+assert.ok(elements.calcTaxBreakdownDisplay.textContent.includes('100'), 'Breakdown must show Base ₹100');
+assert.ok(elements.calcTaxBreakdownDisplay.textContent.includes('18'), 'Breakdown must show GST ₹18');
+assert.ok(elements.calcTaxBreakdownDisplay.textContent.includes('10'), 'Breakdown must show TDS ₹10 on Base');
+
+sandbox.calcClear();
+sandbox.calcInput('50000');
+assert.strictEqual(sandbox.calcQuickRentalTransform('add_gst'), 59000, 'Step 1: 50,000 + 18% GST = 59,000');
+assert.strictEqual(sandbox.calcQuickRentalTransform('minus_tds'), 54000, 'Step 2: -10% TDS must deduct ₹5,000 on Base ₹50,000 (59,000 - 5,000 = 54,000, NOT 53,100)');
+assert.ok(elements.calcTaxBreakdownDisplay.textContent.includes('50,000'), 'Breakdown must show Base value ₹50,000');
+assert.ok(elements.calcTaxBreakdownDisplay.textContent.includes('9,000'), 'Breakdown must show GST ₹9,000');
+assert.ok(elements.calcTaxBreakdownDisplay.textContent.includes('5,000'), 'Breakdown must show TDS ₹5,000 deducted on Base');
+
+sandbox.calcClear();
+sandbox.calcInput('50000');
+assert.strictEqual(sandbox.calcQuickRentalTransform('minus_tds'), 45000, 'Direct -10% TDS on base 50,000 = 45,000');
+assert.strictEqual(sandbox.calcQuickRentalTransform('add_gst'), 54000, 'Adding +18% GST after TDS still applies GST on Base 50,000 -> 54,000');
+
+// Restore 49,500 for memory test
+sandbox.calcClear();
+sandbox.calcInput('49500');
+sandbox.calcEvaluate();
+
 sandbox.calcMemoryAction('MC');
 sandbox.calcMemoryAction('M+');
 sandbox.calcClear();
 sandbox.calcMemoryAction('MR');
 assert.strictEqual(elements.calcResultDisplay.textContent, '49,500');
-console.log('✓ 3. Standard keypad, 1-tap GST/TDS/Escalation shortcuts & Memory verified');
+console.log('✓ 3. Standard keypad, 1-tap GST/TDS-on-Base/Escalation shortcuts, breakdown display & Memory verified');
 
 // 4. Test Rental & GST Quick Calculator Mode (Rent=60,000, Days=15/30 -> Prorated=30,000, GST 18%=5,400, TDS 10%=3,000, Net=32,400, Esc 10%=66,000)
 sandbox.setCalculatorMode('rental');
